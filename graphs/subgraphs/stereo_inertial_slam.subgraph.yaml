@@ -1,0 +1,68 @@
+# ORB-SLAM3, stereo-inertial: from two images, the IMU and the rig's calibration to the body's pose. Everything after
+# the sensors' driver: feature extraction and matching, IMU preintegration, tracking, local mapping, loop closing and
+# their BA solvers, with the atlas and the trees' state as private resources of each instance.
+#   inputs:  left, right  fw/Image (mono8 or rgb8), the stereo pair; one stamp per pair
+#            imu          the IMU's samples (the driver's imu output)
+#            calib        calib/StereoImuRig: the cameras' models, the rig's extrinsics and the IMU's noise
+#   outputs: pose         fw/PoseStamped: the body in the continuous odom frame (for control feedback)
+#            map_to_odom  fw/TransformStamped: the map (the atlas's world) to odom, with each pose
+#            status       tracking/Status: the tracking state of each frame (ok, lost, a new map, ...)
+# A box that places it needs workers: 6 or so (the extractors, tracking and local mapping run at once).
+# Design: algorithms/orb_tracking/docs/DESIGN.md, algorithms/orb_local_mapping/docs/DESIGN.md,
+# algorithms/orb_loop_closing/docs/DESIGN.md
+version: 1
+description: ORB-SLAM3 stereo-inertial; stereo images, IMU and calibration in, the body's pose out
+resources:
+  gpu:          { type: gpu/Device }
+  atlas:        { type: map/Atlas, policy: versioned }   # written by local mapping; tracking reads it without waiting
+  tracker:      { type: tracking/Tracker }             # the tracking tree's own state
+  local_mapper: { type: local_mapping/LocalMapper }    # the local mapping tree's own state
+blocks:
+  # both eyes in one block, the images as a sync pair: a frame is dropped for both eyes or for none
+  orb_extractor:      { algorithm: OrbStereoExtractor, queue: { left: 3, right: 3 } }
+  orb_matcher:        { algorithm: OrbMatcher }
+  imu_preintegration: { algorithm: ImuPreintegration, on_error: stop_box }   # IMU stalled or a gap: the run is no good
+  tracking:           { tree: trees/tracking/tracking.tree.yaml }
+  local_mapping:      { tree: trees/local_mapping/local_mapping.tree.yaml }
+  ba_solver:          { algorithm: BaSolver }         # no resource: the optimizations outside the lock
+  gba_solver:         { algorithm: GbaSolver }        # loop closing's global BA, in steps
+  loop_closing:       { algorithm: LoopClosing }      # reads the atlas; its changes go to local mapping
+edges:
+  - config://orb_extractor.yaml -> orb_extractor.params
+  - config://orb_matcher.yaml -> orb_matcher.params
+  - config://orb_tracking.yaml -> [tracking.params, local_mapping.params]
+  - config://orb_loop_closing.yaml -> loop_closing.params
+  - orb_extractor.left_features -> orb_matcher.left
+  - orb_extractor.right_features -> orb_matcher.right
+  - orb_matcher.stereo -> imu_preintegration.frame
+  - imu_preintegration.frame_imu -> tracking.frame
+  # tracking <-> local mapping
+  - tracking.atlas_edits -> local_mapping.atlas_edits
+  - tracking.mapper_cmd -> local_mapping.mapper_cmd
+  - tracking.tracking -> local_mapping.tracking
+  - local_mapping.mapper -> tracking.mapper
+  # local BA / IMU initialization outside the lock
+  - local_mapping.ba_problem -> ba_solver.problem
+  - ba_solver.result -> local_mapping.ba_result
+  # global BA, one iteration per step (algorithms/orb_loop_closing/docs/DESIGN.md, "global BA")
+  - local_mapping.gba_problem -> gba_solver.problem
+  - local_mapping.gba_continue -> gba_solver.continue
+  - gba_solver.result -> local_mapping.gba_result
+  # loop closing (algorithms/orb_loop_closing/docs/DESIGN.md)
+  - local_mapping.loop_keyframe -> loop_closing.keyframe
+  - loop_closing.result -> local_mapping.loop_result
+  - gpu -> [orb_extractor.gpu, orb_matcher.gpu]
+  - atlas -> [tracking.atlas, local_mapping.atlas, loop_closing.atlas]
+  - tracker -> tracking.tracker
+  - local_mapper -> local_mapping.local_mapper
+  - orb_vocabulary://ORBvoc.bin -> [tracking.vocabulary, local_mapping.vocabulary]
+ports:
+  inputs:
+    left:  { to: orb_extractor.left }
+    right: { to: orb_extractor.right }
+    imu:   { to: imu_preintegration.imu }
+    calib: { to: [orb_matcher.calib, imu_preintegration.calib, tracking.calib] }
+  outputs:
+    pose:        { from: tracking.pose }
+    map_to_odom: { from: tracking.map_to_odom }
+    status:      { from: tracking.tracking }

@@ -3,7 +3,7 @@
 
     python3 tools/ate.py [out/runs/<session> | <file.mcap>]   (default: the newest session in out/runs/)
 
-Reads the taps of graphs/slam_job.graph.yaml: tracking.pose (body in odom, per tracked frame),
+Reads the taps of graphs/slam_job.graph.yaml: the SLAM sub-graph's pose (tracking.pose inside it) (body in odom, per tracked frame),
 tracking.map_to_odom and euroc_mcap_driver.groundtruth (body in world). Each estimate is paired with the ground
 truth nearest in time (within --max-dt), the estimate is aligned to it (Umeyama: SE3 for stereo /
 stereo-inertial, also Sim3 for reference), and the RMSE of the position error is printed.
@@ -20,6 +20,7 @@ import ctypes
 import ctypes.util
 import glob
 import os
+import re
 import struct
 import sys
 
@@ -28,6 +29,14 @@ import numpy as np
 POSE_TOPIC = "/fw/tap/main/tracking/pose"
 MAP_ODOM_TOPIC = "/fw/tap/main/tracking/map_to_odom"
 GT_TOPIC = "/fw/tap/main/euroc_mcap_driver/groundtruth"
+# With the SLAM sub-graph placed as an instance (graphs/slam_job.graph.yaml: slam), its tracking block is
+# <instance>__tracking: /fw/tap/main/slam__tracking/pose. Either name is read as the one above.
+_TRACKING = re.compile(r"^/fw/tap/main/(?:[a-z0-9_]+__)?tracking/(pose|map_to_odom)$")
+
+
+def _canonical(topic):
+    m = _TRACKING.match(topic)
+    return f"/fw/tap/main/tracking/{m.group(1)}" if m else topic
 
 
 def find_mcap(path):
@@ -132,6 +141,7 @@ def read_positions(mcap, frame="odom", latency=None):
     out = {POSE_TOPIC: [], GT_TOPIC: []}
     map_odom = {}
     for topic, t, logged, data in _messages(b[8:], {}):
+        topic = _canonical(topic)
         if topic in out:
             out[topic].append((t, *_position(data)))
             if topic == POSE_TOPIC and latency is not None:
