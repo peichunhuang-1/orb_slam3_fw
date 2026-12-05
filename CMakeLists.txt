@@ -281,6 +281,9 @@ if(ORB_EXTRACTOR_VULKAN AND Vulkan_FOUND AND GLSLANG)
   target_include_directories(${FW_BLOCKS_TARGET} PRIVATE ${ORB_GEN_DIR})
   target_compile_definitions(${FW_BLOCKS_TARGET} PRIVATE ORB_HAVE_VULKAN=1)
   target_link_libraries(${FW_BLOCKS_TARGET} PRIVATE Vulkan::Vulkan)
+  # types/gpu/*.cpp (the gpu/Device resource) are built into the types library (fw manifest v2), not the blocks
+  target_compile_definitions(${FW_TYPES_TARGET} PRIVATE ORB_HAVE_VULKAN=1)
+  target_link_libraries(${FW_TYPES_TARGET} PRIVATE Vulkan::Vulkan)
   message(STATUS "orb_extractor: Vulkan backend on (${Vulkan_LIBRARY}, ${GLSLANG})")
 
   # GPU vs CPU backend check, bit for bit (not installed): build/orb_slam3_fw/orb_gpu_vs_cpu [image.pgm ...]
