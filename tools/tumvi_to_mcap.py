@@ -85,10 +85,10 @@ def _s(x):
 
 
 class Mcap:
-    def __init__(self, path):
+    def __init__(self, path, library="orb_slam3_fw/tumvi-converter"):
         self.f = open(path, "wb")
         self.f.write(b"\x89MCAP0\r\n")
-        self._rec(0x01, _s("ros2") + _s("orb_slam3_fw/tumvi-converter"))
+        self._rec(0x01, _s("ros2") + _s(library))
         self.channels, self.seq, self.n = {}, {}, 0
 
     def _rec(self, op, body):
