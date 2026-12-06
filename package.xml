@@ -3,9 +3,10 @@
 <package format="3">
   <name>orb_slam3_fw</name>
   <version>0.0.1</version>
-  <description>orb_slam3_fw: blocks and graphs for fw</description>
-  <maintainer email="you@example.com">TODO</maintainer>
-  <license>TODO</license>
+  <description>ORB-SLAM3 (stereo-inertial) on fw: feature extraction, tracking, local mapping, loop closing, and the SLAM as a sub-graph</description>
+  <maintainer email="p8l2n2s2g2k@gmail.com">peichunhuang-1</maintainer>
+  <!-- GPL-3.0 because of the ORB vocabulary (orb_vocabulary/), which comes from ORB-SLAM's distribution: see NOTICE.md -->
+  <license>GPL-3.0-only</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   
