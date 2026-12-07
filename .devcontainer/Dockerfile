@@ -53,12 +53,16 @@ RUN mkdir -p /opt/mesa-v3dv && if [ "$FW_GPU" = v3dv ]; then \
 # For the NXP board: patchelf + libmali-compat.so (mali/compat.c) and libmali's own dependencies; the
 # library itself is the host's (/opt/host-mali), patched into /opt/mali by gpu_access.sh.
 # The GPU itself comes from compose.yaml (/dev/dri or /dev/mali0 when the host has one, see detect_gpu.sh).
+# OpenCV: the base image has only libopencv-core-dev (fw::Image); the extractor reads images (imgcodecs) and the
+# matcher's tests use imgproc (CMakeLists.txt find_package(OpenCV ... core imgcodecs / core imgproc)). Ubuntu 22.04
+# ships OpenCVConfig.cmake only in libopencv-dev, so the modules' own -dev packages are not enough.
 # ---------------------------------------------------------------------------------------------------
 FROM fw-humble:0.1.0
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libvulkan1 libvulkan-dev vulkan-tools vulkan-validationlayers glslang-tools mesa-vulkan-drivers \
         libdrm2 libzstd1 libexpat1 patchelf libwayland-client0 libwayland-server0 libffi8 \
+        libopencv-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=mesa /opt/mesa-v3dv /opt/mesa-v3dv
 COPY mali/compat.c mali/patch_libmali.py /opt/mali-compat/
