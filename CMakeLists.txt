@@ -99,8 +99,8 @@ if(BUILD_TESTING)
 endif()
 
 # ORB vocabulary (the orb_vocabulary:// plugin): orb_vocabulary/ORBvoc.bin is not in git; it is extracted from
-# ORBvoc.bin.tar.gz when missing. tools/orb_vocabulary made that file from ORB-SLAM3's ORBvoc.txt (not installed:
-# build/orb_slam3_fw/orb_vocabulary TEXT BINARY).
+# ORBvoc.bin.tar.gz when missing. tools/orb_vocabulary made that file from ORB-SLAM3's ORBvoc.txt (the tool is not
+# installed: build/orb_slam3_fw/orb_vocabulary TEXT BINARY).
 set(ORB_VOCABULARY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/orb_vocabulary)
 set(ORB_VOCABULARY_BIN ${ORB_VOCABULARY_DIR}/ORBvoc.bin)
 if(NOT EXISTS ${ORB_VOCABULARY_BIN} AND EXISTS ${ORB_VOCABULARY_BIN}.tar.gz)
@@ -111,6 +111,10 @@ if(NOT EXISTS ${ORB_VOCABULARY_BIN} AND EXISTS ${ORB_VOCABULARY_BIN}.tar.gz)
     message(FATAL_ERROR "cannot extract ${ORB_VOCABULARY_BIN}.tar.gz")
   endif()
 endif()
+# Installed with the package: a graph of another project that places this package's SLAM sub-graph reads
+# orb_vocabulary://ORBvoc.bin from share/orb_slam3_fw/orb_vocabulary/ (fw: an installed sub-graph's files are its
+# package's, after the placing project's runtime folder)
+install(FILES ${ORB_VOCABULARY_BIN} DESTINATION share/${PROJECT_NAME}/orb_vocabulary)
 add_executable(orb_vocabulary tools/orb_vocabulary/orb_vocabulary.cpp types/map/vocabulary.cpp)
 target_include_directories(orb_vocabulary PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(orb_vocabulary opencv_core fw::core)
