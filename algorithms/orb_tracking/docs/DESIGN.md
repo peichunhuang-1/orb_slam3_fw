@@ -253,7 +253,7 @@ estimate_pose        （SUCCESS = 初始位姿估計的 bOK）                  
 | `begin_frame` | action | `state` inout | tracker w | `SetNewBias`、`PreintegrateIMU` 的後半（這裡改為修正與串接）、`mbCreatedMap`、`GetMapChangeIndex` |
 | `state_is` | condition | `state`、`value` 常值 | | `mState == …` |
 | `is_true` | condition | `value` | | 分支條件（`inertial`） |
-| `stereo_initialization` | action | `state` inout、`atlas_edits` out | tracker w | `StereoInitialization` |
+| `stereo_initialization` | action | `state` inout、`params` latest（`init_min_accel`）、`atlas_edits` out | tracker w | `StereoInitialization`；未初始化時 block 回報 degraded 與原因（關鍵點不足、沒有 IMU、加速度不足），初始化後回報 ok |
 | `remember_last_frame` | action | | tracker w | 初始化失敗時的 `mLastFrame = Frame(mCurrentFrame)` |
 | `start_new_map` | action | `state` inout、`atlas_edits` out | tracker w | `Track()` 的 `else if (mState == LOST)` 分支 |
 | `check_replaced_in_last_frame` | action | | tracker w | `CheckReplacedInLastFrame` |

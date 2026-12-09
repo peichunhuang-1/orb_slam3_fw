@@ -3,4 +3,5 @@ sensor: stereo_inertial   # stereo | stereo_inertial
 fps: 20
 th_depth: 60.0            # baselines
 insert_kfs_when_lost: true
+init_min_accel: 0.5       # m/s² (ORB-SLAM3's); 0: the map starts with the body at rest
 th_far_points: 20.0       # m (System.thFarPoints, as TUM-VI_far.yaml); 0: off
