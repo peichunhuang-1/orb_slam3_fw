@@ -1,0 +1,7 @@
+# The actions the workflows use are pinned to a commit (with its version in a comment): this proposes the updates
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

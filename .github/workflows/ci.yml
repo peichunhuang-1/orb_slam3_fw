@@ -1,0 +1,54 @@
+# This fw project's checks on every pull request and push to main, in its development container on the fw that
+# .devcontainer/Dockerfile pins: colcon build and test, fw check, fw pack --verify (fw's project_ci.sh). Nothing is
+# published here: releases are release.yml, on tags. Runners: GitHub's, unless the repository variables RUNNER_AMD64 /
+# RUNNER_ARM64 name others. Reading fw's image needs this repository given read access to the package fw-humble.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:   # also how bump-fw.yml runs it on the branch it pushed
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  check:
+    name: build, test, check, pack (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ github.event_name == 'pull_request' && fromJSON('["amd64"]') || fromJSON('["amd64", "arm64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && (vars.RUNNER_ARM64 || 'ubuntu-24.04-arm') || (vars.RUNNER_AMD64 || 'ubuntu-24.04') }}
+    timeout-minutes: 120
+    env:
+      NAME: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: development container, on the fw the Dockerfile pins
+        run: |
+          grep -m1 '^FROM' .devcontainer/Dockerfile
+          # FW_GPU=none: no Pi 5 Vulkan driver build (an unused argument where the Dockerfile has none)
+          docker build -q --build-arg FW_GPU=none -t dev .devcontainer
+      - name: colcon build and test, fw check, fw pack --verify
+        run: |
+          mkdir -p "$RUNNER_TEMP/deb"
+          # lavapipe (CPU Vulkan) of this architecture; tests labeled gpu are left out
+          docker run --rm --user root --ipc=host --cap-add SYS_NICE --ulimit rtprio=99 \
+            -e "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.$(uname -m).json" \
+            -v "$PWD:/workspaces/$NAME" -v "$RUNNER_TEMP/deb:/out" -w "/workspaces/$NAME" dev \
+            bash /opt/fw/share/fw/project_ci.sh --pack /out
+      - name: give the files back to the runner's user
+        if: always()
+        run: docker run --rm -v "$PWD:/p" -v "$RUNNER_TEMP/deb:/out" dev chown -R "$(id -u):$(id -g)" /p /out || true

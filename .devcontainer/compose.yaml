@@ -13,6 +13,8 @@ services:
       network: host
       args:
         FW_GPU: ${FW_GPU:-v3dv}
+        # The base image instead of the fw release the Dockerfile names: a local build of fw (fw-humble:<version>)
+        FW_IMAGE: ${FW_IMAGE:-}
     command: sleep infinity
     volumes:
       - ..:/workspaces/orb_slam3_fw:cached
