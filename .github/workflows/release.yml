@@ -89,7 +89,7 @@ jobs:
             -e SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" \
             -v "$PWD:/workspaces/$NAME" -v "$RUNNER_TEMP/deb:/out" -w "/workspaces/$NAME" dev \
             bash /opt/fw/share/fw/project_ci.sh --pack /out --version "${{ needs.check.outputs.deb }}"
-          docker run --rm -v "$PWD:/p" -v "$RUNNER_TEMP/deb:/out" dev chown -R "$(id -u):$(id -g)" /p /out
+          docker run --rm --user root -v "$PWD:/p" -v "$RUNNER_TEMP/deb:/out" dev chown -R "$(id -u):$(id -g)" /p /out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deb-${{ matrix.arch }}
