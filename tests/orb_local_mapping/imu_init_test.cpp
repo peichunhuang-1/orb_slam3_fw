@@ -9,15 +9,20 @@
 // ends on a flat cost (both sides stop at costs within 1e-5 of each other, after a different number of iterations,
 // with the accelerometer bias up to 5e-4 apart, well inside its prior's 3e-3); FullInertialBA has no fixed vertex,
 // so its translation and yaw are unobservable, and once LM's lambda is down to ~1e-10 rounding moves the whole map
-// along them (0.15 m in viba2), as do the depths of points with a single observation. So its result is compared
-// after the best rigid alignment of the keyframe centres, on points with two or more observations, relative to
-// their distance (a few points with outlier observations end kilometres away on both sides). The spanning
-// tree (each keyframe's parent), which preintegrations were re-integrated and which points the full BA left out
-// must match exactly.
+// along them (0.15 m in viba2), as do the depths of points with a single observation. So its keyframes are compared
+// after the best rigid alignment of their centres. Its points are not compared one by one: the depth of a point
+// far for its parallax is as unobservable (in viba2 two points end 7 and 3 km away here, 9.8 and 4.3 km in the
+// original, and one at 12 m with 2.5° of parallax 1.3% apart, moved 0.7% by FMA alone), the cost hardly
+// changes along it (all three moved to the original's: 1e-6 of it) and where LM stops on it follows rounding.
+// Instead: both solutions are evaluated with the port's cost, and the port's must be as low as the original's
+// (a wrong residual, weight or prior shows there), and the points' median distance after the alignment, relative,
+// must be small. The spanning tree (each keyframe's parent), which preintegrations were re-integrated and which
+// points the full BA left out must match exactly.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include <Eigen/Geometry>
 
@@ -286,23 +291,50 @@ void runCase(const std::string& name, const fixture::Rig& rig) {
             near(biasErr(k.bias, f[p + "bias"]), 1e-3, name + ": gba bias " + p, &fiba_worst);
         }
         const Eigen::MatrixXd& g = f["gba_points"];
-        std::vector<int> got(all.size(), 0), n_obs(p2.points.size(), 0);
-        for (const ba::Observation& o : p2.observations) ++n_obs[std::size_t(o.point)];
-        double e = 0;
+        auto rowOf = [&](map::MapPointId id) { return int(std::find(all.begin(), all.end(), id) - all.begin()); };
+        std::vector<int> got(all.size(), 0);
+        std::vector<double> errs;
         for (const ba::PointState& s : r2.points) {
-            const int r = int(std::find(all.begin(), all.end(), s.id) - all.begin());
+            const int r = rowOf(s.id);
             got[std::size_t(r)] = 1;
-            const int pi = int(std::find_if(p2.points.begin(), p2.points.end(),
-                                            [&](const ba::PointState& q) { return q.id == s.id; }) - p2.points.begin());
-            if (n_obs[std::size_t(pi)] < 2) continue;
             const Eigen::Vector3f aligned = RA * s.pos + A.block<3, 1>(0, 3).cast<float>();
             const Eigen::Vector3f want = g.block<1, 3>(r, 1).transpose().cast<float>();
-            e = std::max(e, double((aligned - want).norm() / std::max(1.f, want.norm())));
+            errs.push_back(double((aligned - want).norm() / std::max(1.f, want.norm())));
         }
         bool same = true;
         for (std::size_t r = 0; r < all.size(); ++r) same &= got[r] == int(g(Eigen::Index(r), 0));
         check(same, name + ": points in the full BA");
-        near(e, 1e-2, name + ": gba points (relative)");
+        std::nth_element(errs.begin(), errs.begin() + std::ptrdiff_t(errs.size() / 2), errs.end());
+        const double median = errs.empty() ? 0 : errs[errs.size() / 2];
+        std::printf("%s: gba points, median relative %.2e, worst %.3g\n", name.c_str(), median,
+                    errs.empty() ? 0 : *std::max_element(errs.begin(), errs.end()));
+        near(median, 1e-3, name + ": gba points, median (relative)");
+
+        // Both solutions in the port's cost: the original's state (keyframes and points from the fixture; the cost
+        // does not see the gauge) and the port's. The port's may be lower: LM stops on the flat directions anywhere.
+        ba::Problem port = p2, orig = p2;
+        for (std::size_t i = 0; i < port.keyframes.size(); ++i) {
+            port.keyframes[i].Tcw = r2.keyframes[i].Tcw;
+            port.keyframes[i].velocity = r2.keyframes[i].velocity;
+            port.keyframes[i].bias = r2.keyframes[i].bias;
+        }
+        for (ba::PointState& pt : port.points)
+            for (const ba::PointState& s : r2.points)
+                if (s.id == pt.id) pt.pos = s.pos;
+        for (ba::KeyFrameState& k : orig.keyframes) {
+            const std::string p = "gba_kf" + std::to_string(kfIndex(k.id)) + "_";
+            k.Tcw = fixture::se3f(f[p + "Tcw"]);
+            k.velocity = f.f<3, 1>(p + "velocity");
+            k.bias = biasOf(f[p + "bias"]);
+        }
+        for (ba::PointState& pt : orig.points) {
+            const int r = rowOf(pt.id);
+            if (g(r, 0) != 0) pt.pos = g.block<1, 3>(r, 1).transpose().cast<float>();
+        }
+        const double c_port = ba_solver::fullInertialCost(port), c_orig = ba_solver::fullInertialCost(orig);
+        std::printf("%s: full BA cost %.6g (original's solution %.6g, input %.6g)\n", name.c_str(), c_port, c_orig,
+                    ba_solver::fullInertialCost(p2));
+        near((c_port - c_orig) / c_orig, 1e-4, name + ": full BA cost against the original's solution (relative)");
     }
 
     // The original's result, for the correction

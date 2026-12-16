@@ -73,7 +73,8 @@ int main() {
             if (th < M_PI - 1e-6) eLog = std::max(eLog, (geometry::log(R) - w).norm());
         }
     check(eExp < 1e-15, "exp vs AngleAxis, max |dR|", eExp);
-    check(eOrth < 1e-15, "exp orthonormal, max |RtR - I|", eOrth);
+    // RtR - I itself rounds by a few ulp (three products summed per entry), on top of exp's own: 1e-15 is ~4.5 ulp
+    check(eOrth < 1e-14, "exp orthonormal, max |RtR - I|", eOrth);
     check(eLog < 1e-12, "log(exp(w)) = w for |w| < pi - 1e-6, max |dw|", eLog);
     {   // at π: either sign of the axis
         const V3 n = randomDir(g);
