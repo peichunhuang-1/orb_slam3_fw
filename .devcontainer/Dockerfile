@@ -35,7 +35,7 @@ ARG MESA_JOBS=2
 COPY mesa/v3dv-csd-max-sg-id.patch /tmp/
 # One layer: build deps, download, build, install, delete the sources (keeps the build's disk use down)
 RUN mkdir -p /opt/mesa-v3dv && if [ "$FW_GPU" = v3dv ]; then \
-      apt-get update && apt-get install -y --no-install-recommends \
+      for i in 1 2 3 4 5; do apt-get update && break; [ "$i" = 5 ] && exit 1; sleep 15; done && apt-get install -y --no-install-recommends \
         build-essential pkg-config ca-certificates curl xz-utils patch bison flex ninja-build python3-pip \
         python3-mako python3-yaml python3-packaging libdrm-dev zlib1g-dev libzstd-dev libexpat1-dev \
       && rm -rf /var/lib/apt/lists/* \
@@ -62,7 +62,9 @@ RUN mkdir -p /opt/mesa-v3dv && if [ "$FW_GPU" = v3dv ]; then \
 # ---------------------------------------------------------------------------------------------------
 FROM fw
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# apt-get update again while Ubuntu's mirror is syncing ("File has unexpected size ... Mirror sync in progress?")
+RUN for i in 1 2 3 4 5; do apt-get update && break; [ "$i" = 5 ] && exit 1; sleep 15; done \
+    && apt-get install -y --no-install-recommends \
         libvulkan1 libvulkan-dev vulkan-tools vulkan-validationlayers glslang-tools mesa-vulkan-drivers \
         libdrm2 libzstd1 libexpat1 patchelf libwayland-client0 libwayland-server0 libffi8 \
         libopencv-dev \
