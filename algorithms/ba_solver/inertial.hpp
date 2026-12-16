@@ -25,5 +25,8 @@ namespace ba_solver {
 ba::Result solveInertialInit(const ba::Problem& p);
 ba::Result solveFullInertial(const ba::Problem& p);
 std::unique_ptr<SteppedSolve> startFullInertial(ba::Problem p);
+// FullInertialBA's cost (Σ of the robust costs, as LM minimizes it) at p's state, without solving: for comparing
+// solutions where the problem has directions it cannot see (its gauge, the depth of points far for their parallax).
+double fullInertialCost(const ba::Problem& p);
 
 }  // namespace ba_solver

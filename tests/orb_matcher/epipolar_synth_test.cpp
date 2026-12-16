@@ -335,7 +335,9 @@ int main(int argc, char** argv) {
         for (const Scene& s : scenes) m.match(viewOf(s, 0), viewOf(s, 1), scale, out);
         const long before = gAllocs.load();
         for (const Scene& s : scenes) m.match(viewOf(s, 0), viewOf(s, 1), scale, out);
-        check(gAllocs.load() == before, "no heap allocation in match() after warm-up");
+        // read before the call: check()'s std::string argument allocates, and may be made first (GCC on x86-64 does)
+        const long after = gAllocs.load();
+        check(after == before, "no heap allocation in match() after warm-up");
 
         check(throws<std::invalid_argument>([&] { m.check_image_size(1440, 1080); }), "check_image_size: 1440x1080 on a 720x540 rig");
         check(!throws<std::invalid_argument>([&] { m.check_image_size(720, 540); }), "check_image_size: 720x540 accepted");

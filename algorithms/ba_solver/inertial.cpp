@@ -224,6 +224,7 @@ public:
     void step() override { prob_.step(); }
     bool finished() const override { return prob_.finished(); }
     int iterations() const override { return prob_.summary().iterations; }
+    double initialCost() const { return prob_.summary().initial_cost; }
 
     ba::Result result() const override {
         const ba::Problem& p = p_;
@@ -277,5 +278,11 @@ std::unique_ptr<SteppedSolve> startFullInertial(ba::Problem p) {
 }
 
 ba::Result solveFullInertial(const ba::Problem& p) { return solveAll(*startFullInertial(p)); }
+
+double fullInertialCost(const ba::Problem& p) {
+    ba::Problem q = p;
+    q.iterations = 0;  // start() evaluates the cost and stops
+    return FullInertialSolve(std::move(q)).initialCost();
+}
 
 }  // namespace ba_solver
