@@ -7,10 +7,13 @@
 # The loader is given both drivers (VK_ICD_FILENAMES); v3dv finds no device on the Mac and is skipped,
 # and on the Pi gpu::Context prefers the GPU over lavapipe (a CPU device, only used with allowCpuDevice).
 #
-# The base image holds ROS 2 Humble and fw 0.1.0 (with the behavior tree, M9 recording/viewer and the shm link), and
-# both .vsix (fw-editor, fw-viewer) in /usr/local/share/fw/. fw kept the tag 0.1.0 across those changes, so an older
-# fw-humble:0.1.0 on this machine has to be rebuilt first (fw/docker/build_base.sh arm64), then
-# "Dev Containers: Rebuild Container" and `rm -rf build install log` (the blocks' ABI changed).
+# The base image is fw's release that this project is built and tested on (the FROM below, its one pin of fw: the
+# workflow bump-fw moves it), with ROS 2 Humble, fw, and both .vsix (fw-editor, fw-viewer) in /usr/local/share/fw/.
+# While fw's repository is private: docker login ghcr.io first. To build on an fw built on this machine
+# (fw/docker/build_base.sh makes fw-humble:<version>), set FW_IMAGE=fw-humble:<version> on the host; compose.yaml
+# passes it. After changing fw: "Dev Containers: Rebuild Container" and `rm -rf build install log`.
+ARG FW_IMAGE
+FROM ${FW_IMAGE:-ghcr.io/peichunhuang-1/fw-humble:0.2.0-rc.2} AS fw
 
 # ---------------------------------------------------------------------------------------------------
 # Stage 1: Mesa's Raspberry Pi 5 Vulkan driver (v3dv). Ubuntu 22.04's Mesa (23.2) predates the Pi 5's
@@ -24,7 +27,7 @@
 # Skipped (an empty /opt/mesa-v3dv) unless FW_GPU=v3dv: the NXP board has no use for it and little disk.
 # A plain `if` and not a stage per GPU, because without buildx Docker's legacy builder builds every stage.
 # ---------------------------------------------------------------------------------------------------
-FROM fw-humble:0.1.0 AS mesa
+FROM fw AS mesa
 USER root
 ARG FW_GPU=v3dv
 ARG MESA_VERSION=26.2.2
@@ -57,7 +60,7 @@ RUN mkdir -p /opt/mesa-v3dv && if [ "$FW_GPU" = v3dv ]; then \
 # matcher's tests use imgproc (CMakeLists.txt find_package(OpenCV ... core imgcodecs / core imgproc)). Ubuntu 22.04
 # ships OpenCVConfig.cmake only in libopencv-dev, so the modules' own -dev packages are not enough.
 # ---------------------------------------------------------------------------------------------------
-FROM fw-humble:0.1.0
+FROM fw
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libvulkan1 libvulkan-dev vulkan-tools vulkan-validationlayers glslang-tools mesa-vulkan-drivers \

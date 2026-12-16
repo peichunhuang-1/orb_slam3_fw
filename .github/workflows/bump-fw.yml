@@ -1,0 +1,59 @@
+# Moves this project to another fw release (fw's RELEASING.md): the pin in .devcontainer/Dockerfile's FROM, and
+# package.xml's version, on a branch bump-fw-<version> with a pull request; ci.yml then runs on it (started from here:
+# a pull request opened by the workflow's own token starts no workflow by itself). Needs, in this repository's
+# Settings > Actions > General: "Allow GitHub Actions to create and approve pull requests".
+name: bump-fw
+
+on:
+  workflow_dispatch:
+    inputs:
+      fw_version:
+        description: "fw release to build on: X.Y.Z or X.Y.Z-rc.N"
+        required: true
+      project_bump:
+        description: "This project's version: patch for a new fw patch release, minor for a new fw minor version"
+        type: choice
+        options: [minor, patch, none]
+        default: minor
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  bump:
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    env:
+      FW_VERSION: ${{ inputs.fw_version }}
+      BUMP: ${{ inputs.project_bump }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the pin and the version
+        run: |
+          [[ $FW_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "::error::$FW_VERSION is not X.Y.Z or X.Y.Z-rc.N"; exit 1; }
+          sed -i -E "s#(/fw-humble:)[0-9][^}[:space:]]*#\1$FW_VERSION#" .devcontainer/Dockerfile
+          grep -q "/fw-humble:$FW_VERSION}" .devcontainer/Dockerfile || { echo "::error::no fw-humble pin in .devcontainer/Dockerfile"; exit 1; }
+          OLD=$(sed -n 's|^ *<version>\([^<]*\)</version>.*|\1|p' package.xml | head -1)
+          IFS=. read -r MA MI PA <<< "$OLD"
+          case "$BUMP" in
+            minor) NEW="$MA.$((MI + 1)).0" ;;
+            patch) NEW="$MA.$MI.$((PA + 1))" ;;
+            *) NEW=$OLD ;;
+          esac
+          sed -i "s|<version>$OLD</version>|<version>$NEW</version>|" package.xml
+          echo "NEW=$NEW" >> "$GITHUB_ENV"
+          git diff
+      - name: branch, pull request, ci on it
+        run: |
+          BRANCH="bump-fw-$FW_VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -qam "build on fw $FW_VERSION; ${{ github.event.repository.name }} $NEW"
+          git push -u origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" --title "Build on fw $FW_VERSION" \
+            --body "The fw pin (.devcontainer/Dockerfile) is now fw $FW_VERSION, and package.xml $NEW. ci.yml runs on this branch; once it passes and this is merged, tag v$NEW on main to release."
+          gh workflow run ci.yml --ref "$BRANCH"
