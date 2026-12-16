@@ -51,4 +51,4 @@ jobs:
             bash /opt/fw/share/fw/project_ci.sh --pack /out
       - name: give the files back to the runner's user
         if: always()
-        run: docker run --rm -v "$PWD:/p" -v "$RUNNER_TEMP/deb:/out" dev chown -R "$(id -u):$(id -g)" /p /out || true
+        run: docker run --rm --user root -v "$PWD:/p" -v "$RUNNER_TEMP/deb:/out" dev chown -R "$(id -u):$(id -g)" /p /out || true
