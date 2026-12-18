@@ -1,7 +1,11 @@
-# This fw project's checks on every pull request and push to main, in its development container on the fw that
-# .devcontainer/Dockerfile pins: colcon build and test, fw check, fw pack --verify (fw's project_ci.sh). Nothing is
-# published here: releases are release.yml, on tags. Runners: GitHub's, unless the repository variables RUNNER_AMD64 /
-# RUNNER_ARM64 name others. Reading fw's image needs this repository given read access to the package fw-humble.
+# This fw project's checks on pull requests and pushes to main, in its development container on the fw that
+# .devcontainer/Dockerfile pins: colcon build and test, fw check, fw pack --verify (fw's project_ci.sh). As in fw
+# (its CONTRIBUTING.md), a change runs only what it needs: notes and the like alone (*.md at the top, docs/, LICENSE,
+# .claude/, .gitignore) and files this workflow does not run (dependabot.yml, release.yml, bump-fw.yml) run no check;
+# any other path runs it. Pull requests: amd64 only; main: arm64 too. By hand (Actions > ci > Run workflow, on any
+# branch): the check, always. Nothing is published here: releases are release.yml, on tags. Runners: GitHub's, unless
+# the repository variables RUNNER_AMD64 / RUNNER_ARM64 name others. Reading fw's image needs this repository given
+# read access to the package fw-humble.
 name: ci
 
 on:
@@ -19,8 +23,48 @@ permissions:
   packages: read
 
 jobs:
+  changes:
+    name: what the change needs
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      check: ${{ steps.c.outputs.check }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: c
+        env:
+          EVENT: ${{ github.event_name }}
+          # A pull request: its own changes, from where it left its base; a push: what it added to main
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          check=true why="run by hand: the check always runs"
+          if [ "$EVENT" != workflow_dispatch ]; then
+            if git diff --no-renames --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed"; then
+              check=false why="only notes, or files this workflow does not run"
+              while IFS= read -r path; do
+                case "$path" in
+                  docs/*|.claude/*|LICENSE|.gitignore|.github/dependabot.yml|.github/workflows/release.yml|.github/workflows/bump-fw.yml) ;;
+                  */*) check=true why="$path, and maybe more"; break ;;
+                  *.md) ;;  # notes at the top
+                  *) check=true why="$path, and maybe more"; break ;;
+                esac
+              done < "$RUNNER_TEMP/changed"
+            else
+              why="$BASE...$HEAD cannot be compared: the check runs"
+              echo "::notice::$why"
+            fi
+          fi
+          echo "check=$check" | tee -a "$GITHUB_OUTPUT"
+          echo "$why"
+          { echo "### What changed"; echo "check: $check ($why)"; } >> "$GITHUB_STEP_SUMMARY"
+
   check:
     name: build, test, check, pack (${{ matrix.arch }})
+    needs: changes
+    if: needs.changes.outputs.check == 'true'
     strategy:
       fail-fast: false
       matrix:
