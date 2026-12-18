@@ -1,7 +1,11 @@
-# The actions the workflows use are pinned to a commit (with its version in a comment): this proposes the updates
+# The actions the workflows use are pinned to a commit (with its version in a comment): this proposes the updates,
+# all of them in one pull request a month, as in fw (a pull request that touches ci.yml runs the check)
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
