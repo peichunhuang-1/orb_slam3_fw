@@ -12,6 +12,7 @@ struct OrbTrackingParams {
     double th_depth = 60.0;                  // Stereo.ThDepth, in baselines
     bool insert_kfs_when_lost = true;        // IMU.InsertKFsWhenLost
     double th_far_points = 0.0;              // System.thFarPoints, m (0: off)
+    double init_min_accel = 0.5;             // StereoInitialization's "not enough acceleration", m/s² (0: at rest)
 };
 FW_PARAMS(OrbTrackingParams,
     GROUP("tracking", PERSIST(ask),
@@ -24,4 +25,8 @@ FW_PARAMS(OrbTrackingParams,
           FIELD(insert_kfs_when_lost, DEFAULT(true),
                 DESC("stereo_inertial: keep inserting keyframes while RECENTLY_LOST (IMU.InsertKFsWhenLost)")),
           FIELD(th_far_points, DEFAULT(0.0), RANGE(0.0, 10000.0),
-                DESC("map points farther than this (m) are not triangulated nor tracked (System.thFarPoints; 0: off)"))))
+                DESC("map points farther than this (m) are not triangulated nor tracked (System.thFarPoints; 0: off)")),
+          FIELD(init_min_accel, DEFAULT(0.5), RANGE(0.0, 100.0),
+                DESC("stereo_inertial: the map starts on a frame whose mean acceleration changed by this much (m/s²) since "
+                     "the last; ORB-SLAM3's 0.5 needs the body to move. 0: a body at rest starts it (a ground robot "
+                     "whose controller waits for the pose)"))))

@@ -1,5 +1,7 @@
 # NOT_INITIALIZED: Tracking::StereoInitialization. Failed: keep the frame as the last one and wait for the next.
 version: 1
+inputs:
+  params:   { type: OrbTrackingParams }   # init_min_accel
 outputs:
   state:    { type: tracking/State }
   atlas_edits: { type: tracking/AtlasEdits }
@@ -10,5 +12,5 @@ root:
     children:
       # > 500 keypoints (inertial: preintegrated, enough acceleration): first keyframe + its stereo
       # points -> new map, state OK
-      - stereo_initialization: { state: "{state}", atlas_edits: "{atlas_edits}" }
+      - stereo_initialization: { state: "{state}", params: "{params}", atlas_edits: "{atlas_edits}" }
       - remember_last_frame: {}

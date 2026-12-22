@@ -24,7 +24,7 @@ root:
       - IfThenElse:
           children:
             - state_is: { state: "{state}", value: NOT_INITIALIZED }
-            - SubTree: { tree: trees/tracking/initialize.tree.yaml, name: initialize,
+            - SubTree: { tree: trees/tracking/initialize.tree.yaml, name: initialize, params: "{params}",
                          state: "{state}", atlas_edits: "{atlas_edits}" }
             - SubTree: { tree: trees/tracking/track.tree.yaml, name: track, inertial: "{inertial}", vocabulary: "{vocabulary}",
                          params: "{params}", mapper: "{mapper}", state: "{state}",
