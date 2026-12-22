@@ -6,6 +6,9 @@
 #   Pi 5       : /dev/dri
 #   macOS      : nothing (lavapipe)
 cd "$(dirname "$0")" || exit 1
+# the shared robots and worlds folders compose.yaml mounts (fw 0.3), readable by the simulator's user
+assets="$HOME/.local/share/fw/assets"
+mkdir -p "$assets/robots" "$assets/worlds" && chmod o+rx "$assets/robots" "$assets/worlds"
 gpu=none
 dri=/dev/null:/dev/fw-no-gpu
 mali=/dev/null:/dev/fw-no-mali

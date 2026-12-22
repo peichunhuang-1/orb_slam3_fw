@@ -20,6 +20,8 @@ services:
       - ..:/workspaces/orb_slam3_fw:cached
       # NXP: the BSP's Mali user-space driver (must match the host kernel's mali_kbase); elsewhere an empty dir
       - ${FW_HOST_MALI_DIR:-./no-host-gpu}:/opt/host-mali:ro
+      # the shared robots (fw 0.3): every robot repository, managed by fw sim on the host, read-only at /robots
+      - ${HOME}/.local/share/fw/assets/robots:/robots:ro
     environment:
       VK_ICD_FILENAMES: ${FW_VK_ICD_FILENAMES:-/opt/mesa-v3dv/share/vulkan/icd.d/broadcom_icd.aarch64.json:/usr/share/vulkan/icd.d/lvp_icd.aarch64.json}
     # Docker Desktop: host networking is the VM's unless enabled in Settings > Resources > Network
