@@ -152,13 +152,16 @@ set(ORB_TRACKING_TEST_TYPES types/tracking/frame.cpp types/map/vocabulary.cpp ty
 #   pose_inertial   track_local_map/pose_inertial_optimizer vs tests/fixtures/orb_slam3/pose_inertial
 #   mlpnp           relocalize/mlpnp_solver vs tests/fixtures/orb_slam3/mlpnp
 #   odom            shared/odom: the continuous odom frame through rigid and non-rigid map changes
+#   stereo_initialization  the leaf: when the map starts (init_min_accel, at rest and moving) and what it reports
 set(orb_tracking_pose_optimizer_test_SOURCES algorithms/orb_tracking/shared/pose_optimizer.cpp)
 set(orb_tracking_search_by_bow_test_SOURCES algorithms/orb_tracking/shared/search_by_bow.cpp)
 set(orb_tracking_pose_inertial_test_SOURCES algorithms/orb_tracking/track_local_map/pose_inertial_optimizer.cpp)
 set(orb_tracking_mlpnp_test_SOURCES algorithms/orb_tracking/relocalize/mlpnp_solver.cpp)
 set(orb_tracking_odom_test_SOURCES algorithms/orb_tracking/shared/odom.cpp
     algorithms/orb_tracking/shared/pose_optimizer.cpp)
-foreach(t pose_optimizer search_by_bow pose_inertial mlpnp odom)
+set(orb_tracking_stereo_initialization_test_SOURCES algorithms/orb_tracking/shared/tracking_ops.cpp
+    types/tracking/atlas_edits.cpp types/map/atlas_ops.cpp types/map/bow_index.cpp)
+foreach(t pose_optimizer search_by_bow pose_inertial mlpnp odom stereo_initialization)
   add_executable(orb_tracking_${t}_test tests/orb_tracking/${t}_test.cpp ${orb_tracking_${t}_test_SOURCES}
                  ${ORB_TRACKING_TEST_TYPES})
   target_include_directories(orb_tracking_${t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
