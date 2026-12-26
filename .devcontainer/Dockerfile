@@ -13,7 +13,7 @@
 # (fw/docker/build_base.sh makes fw-humble:<version>), set FW_IMAGE=fw-humble:<version> on the host; compose.yaml
 # passes it. After changing fw: "Dev Containers: Rebuild Container" and `rm -rf build install log`.
 ARG FW_IMAGE
-FROM ${FW_IMAGE:-ghcr.io/peichunhuang-1/fw-humble:0.3.0-rc.7} AS fw
+FROM ${FW_IMAGE:-ghcr.io/peichunhuang-1/fw-humble:0.3.0} AS fw
 
 # ---------------------------------------------------------------------------------------------------
 # Stage 1: Mesa's Raspberry Pi 5 Vulkan driver (v3dv). Ubuntu 22.04's Mesa (23.2) predates the Pi 5's
